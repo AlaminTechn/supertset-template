@@ -1,6 +1,9 @@
 version: "3.8"
 
-x-superset-image: &superset-image apache/superset:latest
+x-superset-build: &superset-build
+  build:
+    context: .
+    dockerfile: Dockerfile
 x-superset-depends-on: &superset-depends-on
   - superset-db
   - superset-cache
@@ -44,19 +47,10 @@ services:
       - superset-network
 
   superset-init:
-    image: *superset-image
+    <<: *superset-build
     container_name: superset_init
     command: >
-      sh -c "
-        superset db upgrade &&
-        superset fab create-admin \
-          --username ${SUPERSET_ADMIN_USERNAME:-admin} \
-          --firstname ${SUPERSET_ADMIN_FIRSTNAME:-Admin} \
-          --lastname ${SUPERSET_ADMIN_LASTNAME:-User} \
-          --email ${SUPERSET_ADMIN_EMAIL:-admin@superset.local} \
-          --password ${SUPERSET_ADMIN_PASSWORD:-admin} &&
-        superset init
-      "
+      sh -c "superset db upgrade && superset fab create-admin --username $${SUPERSET_ADMIN_USERNAME:-admin} --firstname $${SUPERSET_ADMIN_FIRSTNAME:-Admin} --lastname $${SUPERSET_ADMIN_LASTNAME:-User} --email $${SUPERSET_ADMIN_EMAIL:-admin@superset.local} --password $${SUPERSET_ADMIN_PASSWORD:-admin} && superset init"
     env_file:
       - .env
     depends_on:
@@ -69,7 +63,7 @@ services:
       - superset-network
 
   superset:
-    image: *superset-image
+    <<: *superset-build
     container_name: superset_app
     restart: unless-stopped
     command: >
@@ -97,7 +91,7 @@ services:
       - superset-network
 
   superset-worker:
-    image: *superset-image
+    <<: *superset-build
     container_name: superset_worker
     restart: unless-stopped
     command: celery --app=superset.tasks.celery_app:app worker --pool=prefork -O fair -c 4
@@ -120,7 +114,7 @@ services:
       - superset-network
 
   superset-worker-beat:
-    image: *superset-image
+    <<: *superset-build
     container_name: superset_worker_beat
     restart: unless-stopped
     command: celery --app=superset.tasks.celery_app:app beat --pidfile /tmp/celerybeat.pid --schedule /tmp/celerybeat-schedule
