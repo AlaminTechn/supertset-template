@@ -1,0 +1,148 @@
+version: "3.8"
+
+x-superset-image: &superset-image apache/superset:latest
+x-superset-depends-on: &superset-depends-on
+  - superset-db
+  - superset-cache
+
+x-superset-volumes: &superset-volumes
+  - ./superset:/app/docker
+  - ./superset_config.py:/app/pythonpath/superset_config.py
+  - superset_home:/app/superset_home
+
+services:
+  superset-db:
+    image: postgres:15
+    container_name: superset_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-superset}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-superset}
+      POSTGRES_DB: ${POSTGRES_DB:-superset}
+    volumes:
+      - superset_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-superset}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - superset-network
+
+  superset-cache:
+    image: redis:7-alpine
+    container_name: superset_cache
+    restart: unless-stopped
+    volumes:
+      - superset_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - superset-network
+
+  superset-init:
+    image: *superset-image
+    container_name: superset_init
+    command: >
+      sh -c "
+        superset db upgrade &&
+        superset fab create-admin \
+          --username ${SUPERSET_ADMIN_USERNAME:-admin} \
+          --firstname ${SUPERSET_ADMIN_FIRSTNAME:-Admin} \
+          --lastname ${SUPERSET_ADMIN_LASTNAME:-User} \
+          --email ${SUPERSET_ADMIN_EMAIL:-admin@superset.local} \
+          --password ${SUPERSET_ADMIN_PASSWORD:-admin} &&
+        superset init
+      "
+    env_file:
+      - .env
+    depends_on:
+      superset-db:
+        condition: service_healthy
+      superset-cache:
+        condition: service_healthy
+    volumes: *superset-volumes
+    networks:
+      - superset-network
+
+  superset:
+    image: *superset-image
+    container_name: superset_app
+    restart: unless-stopped
+    command: >
+      sh -c "
+        /usr/bin/run-server.sh
+      "
+    env_file:
+      - .env
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+      superset-db:
+        condition: service_healthy
+      superset-cache:
+        condition: service_healthy
+    volumes: *superset-volumes
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - superset-network
+
+  superset-worker:
+    image: *superset-image
+    container_name: superset_worker
+    restart: unless-stopped
+    command: celery --app=superset.tasks.celery_app:app worker --pool=prefork -O fair -c 4
+    env_file:
+      - .env
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+      superset-db:
+        condition: service_healthy
+      superset-cache:
+        condition: service_healthy
+    volumes: *superset-volumes
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A superset.tasks.celery_app:app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - superset-network
+
+  superset-worker-beat:
+    image: *superset-image
+    container_name: superset_worker_beat
+    restart: unless-stopped
+    command: celery --app=superset.tasks.celery_app:app beat --pidfile /tmp/celerybeat.pid --schedule /tmp/celerybeat-schedule
+    env_file:
+      - .env
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+      superset-db:
+        condition: service_healthy
+      superset-cache:
+        condition: service_healthy
+    volumes: *superset-volumes
+    networks:
+      - superset-network
+
+volumes:
+  superset_db_data:
+  superset_redis_data:
+  superset_home:
+
+networks:
+  superset-network:
+    driver: bridge
+    name: superset-network

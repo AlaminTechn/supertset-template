@@ -1,0 +1,74 @@
+# =============================================================================
+# Apache Superset Requirements
+# These are additional packages on top of the base Superset image
+# =============================================================================
+
+# Database Drivers
+# -----------------------------------------------------------------------------
+# PostgreSQL / TimescaleDB driver (included in base image, but listed for reference)
+psycopg2-binary>=2.9.9
+
+# MySQL driver (uncomment if needed)
+# mysqlclient>=2.2.0
+
+# Microsoft SQL Server driver (uncomment if needed)
+# pymssql>=2.2.8
+
+# Oracle driver (uncomment if needed)
+# cx_Oracle>=8.3.0
+
+# ClickHouse driver (uncomment if needed)
+# clickhouse-connect>=0.6.0
+
+# Google BigQuery driver (uncomment if needed)
+# google-cloud-bigquery>=3.11.0
+# sqlalchemy-bigquery>=1.8.0
+
+# Snowflake driver (uncomment if needed)
+# snowflake-sqlalchemy>=1.5.0
+
+# Amazon Redshift driver (uncomment if needed)
+# sqlalchemy-redshift>=0.8.14
+
+# Trino/Presto driver (uncomment if needed)
+# trino>=0.327.0
+
+# Apache Druid driver (uncomment if needed)
+# pydruid>=0.6.5
+
+# DuckDB driver (uncomment if needed)
+# duckdb-engine>=0.9.2
+
+# Authentication & Security
+# -----------------------------------------------------------------------------
+# LDAP authentication (uncomment if needed)
+# python-ldap>=3.4.3
+
+# OAuth/OIDC authentication (uncomment if needed)
+# Authlib>=1.2.1
+
+# Caching & Performance
+# -----------------------------------------------------------------------------
+redis>=5.0.0
+
+# Celery for async tasks
+celery>=5.3.0
+
+# Additional Features
+# -----------------------------------------------------------------------------
+# Slack integration for alerts (uncomment if needed)
+# slack_sdk>=3.21.0
+
+# Email functionality
+# email-validator>=2.0.0
+
+# Geospatial support (uncomment if needed)
+# geoalchemy2>=0.14.0
+
+# Prophet for forecasting (uncomment if needed)
+# prophet>=1.1.4
+
+# Development & Debugging (uncomment if needed)
+# -----------------------------------------------------------------------------
+# flask-debugtoolbar>=0.13.1
+# ipython>=8.14.0
